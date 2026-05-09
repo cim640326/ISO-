@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-5 align-items-center">
+    <div class="col-md-8">
+        <h1 class="fw-800 page-title">QMS 數位戰情室</h1>
+        <p class="text-muted lead">即時監控 TIEN KANG ISO 9001:2015 運作狀態與品質指標。</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <div id="currentTime" class="h5 fw-bold text-tk-primary"></div>
+        <div class="small text-muted">最後更新時間：<span id="lastUpdate">-</span></div>
+    </div>
+</div>
+
+<!-- Key Metrics Cards -->
+<div class="row g-4 mb-5">
+    <div class="col-md-3">
+        <div class="card metric-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between mb-3">
+                    <div class="bg-tk-primary text-white p-3 rounded-3 shadow-sm">
+                        <i class="fas fa-file-contract fa-2x"></i>
+                    </div>
+                    <div class="text-end">
+                        <div class="text-muted small fw-bold">總受控文件</div>
+                        <div class="h2 mb-0 fw-800 text-tk-primary" id="totalDocs">-</div>
+                    </div>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar bg-tk-primary" style="width: 100%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card metric-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between mb-3">
+                    <div class="bg-warning text-white p-3 rounded-3 shadow-sm">
+                        <i class="fas fa-user-check fa-2x"></i>
+                    </div>
+                    <div class="text-end">
+                        <div class="text-muted small fw-bold">待簽核任務</div>
+                        <div class="h2 mb-0 fw-800 text-warning" id="pendingApprovals">-</div>
+                    </div>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar bg-warning" style="width: 45%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card metric-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between mb-3">
+                    <div class="bg-danger text-white p-3 rounded-3 shadow-sm">
+                        <i class="fas fa-file-excel fa-2x"></i>
+                    </div>
+                    <div class="text-end">
+                        <div class="text-muted small fw-bold">被駁回文件</div>
+                        <div class="h2 mb-0 fw-800 text-danger" id="rejectedDocs">-</div>
+                    </div>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div class="progress-bar bg-danger" style="width: 20%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card metric-card h-100">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between mb-3">
+                    <div class="bg-tk-accent text-dark p-3 rounded-3 shadow-sm">
+                        <i class="fas fa-shield-alt fa-2x"></i>
+                    </div>
+                    <div class="text-end">
+                        <div class="text-muted small fw-bold">ISO 條文覆蓋率</div>
+                        <div class="h2 mb-0 fw-800 text-tk-secondary" id="isoCoverage">- %</div>
+                    </div>
+                </div>
+                <div class="progress" style="height: 4px;">
+                    <div id="isoCoverageBar" class="progress-bar bg-tk-accent" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- ISO Coverage Chart & Chapter Breakdown -->
+    <div class="col-md-5">
+        <div class="card h-100 border-start border-5 border-tk-primary p-0">
+            <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-tk-primary"><i class="fas fa-project-diagram me-2"></i>條文對應分佈 (Audit Readiness)</span>
+                <span class="badge bg-tk-primary" id="isoCoverageBadge">- %</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="row align-items-center">
+                    <div class="col-md-5 text-center">
+                        <div style="height: 200px; position: relative;">
+                            <canvas id="coverageChart"></canvas>
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none;">
+                                <div class="h4 fw-800 mb-0" id="isoCoverageCenter">- %</div>
+                                <div class="small text-muted" style="font-size: 0.6rem;">總體進度</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-7 ps-4 border-start">
+                        <div id="chapterList" style="max-height: 280px; overflow-y: auto; overflow-x: hidden;">
+                            <!-- Chapter Stats from AJAX -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-light py-2 px-4 d-flex justify-content-between small text-muted">
+                <span><i class="fas fa-file-alt me-1"></i>已連結文件: <b class="text-tk-primary" id="totalDocsLower">-</b></span>
+                <span><i class="fas fa-layer-group me-1"></i>總條文: <b>28</b></span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Document Activity Timeline -->
+    <div class="col-md-7">
+        <div class="card p-4 h-100 border-start border-5 border-tk-accent">
+            <h5 class="fw-bold mb-4 border-bottom pb-3">
+                <i class="fas fa-history me-2 text-tk-primary"></i>文件履歷修改動態 (Document Life-cycle)
+            </h5>
+            <div class="timeline-container overflow-auto pe-2" style="max-height: 420px;" id="recentActivities">
+                <!-- Data from AJAX -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .timeline-item {
+        position: relative;
+        padding-left: 2rem;
+        padding-bottom: 1.5rem;
+        border-left: 2px solid #e9ecef;
+    }
+    .timeline-item:last-child {
+        border-left: 2px solid transparent;
+    }
+    .timeline-item::before {
+        content: '';
+        position: absolute;
+        left: -9px;
+        top: 0;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: white;
+        border: 3px solid var(--tk-accent);
+    }
+    .timeline-item.important::before {
+        border-color: var(--tk-primary);
+    }
+    .action-badge {
+        font-size: 0.7rem;
+        padding: 0.3rem 0.6rem;
+        border-radius: 20px;
+        font-weight: 600;
+    }
+    .action-DOC_APPROVE { background-color: #d1fae5; color: #065f46; }
+    .action-DOC_REJECT { background-color: #fee2e2; color: #991b1b; }
+    .action-DOC_SUBMIT { background-color: #fef3c7; color: #92400e; }
+    .action-DOC_CREATE { background-color: #e0f2fe; color: #075985; }
+    .action-DOC_UPLOAD { background-color: #f3f4f6; color: #374151; }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+$(document).ready(function() {
+    // 顯示即時時間
+    setInterval(() => {
+        const now = new Date();
+        $('#currentTime').text(now.toLocaleString('zh-TW', { hour12: false }));
+    }, 1000);
+
+    loadDashboard();
+
+    function loadDashboard() {
+        $.ajax({
+            url: '/api/dash/stats',
+            success: function(data) {
+                // 更新最後更新時間
+                $('#lastUpdate').text(new Date().toLocaleTimeString());
+
+                // 更新卡片
+                $('#totalDocs').text(data.cards.total_docs);
+                $('#totalDocsLower').text(data.cards.total_docs);
+                $('#pendingApprovals').text(data.cards.pending_approvals);
+                $('#rejectedDocs').text(data.cards.rejected_docs);
+                $('#isoCoverage').text(data.iso_coverage + '%');
+                $('#isoCoverageBadge').text(data.iso_coverage + '%');
+                $('#isoCoverageCenter').text(data.iso_coverage + '%');
+                $('#isoCoverageBar').css('width', data.iso_coverage + '%');
+                
+                // 渲染章節進度列表
+                let chapterHtml = '';
+                data.chapter_stats.forEach(c => {
+                    chapterHtml += `
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="small fw-bold">Ch.${c.chapter} ${c.name}</span>
+                                <span class="small text-tk-primary fw-bold">${c.rate}%</span>
+                            </div>
+                            <div class="progress" style="height: 5px;">
+                                <div class="progress-bar bg-tk-secondary" style="width: ${c.rate}%"></div>
+                            </div>
+                        </div>
+                    `;
+                });
+                $('#chapterList').html(chapterHtml);
+
+                // 渲染圓餅圖
+                new Chart($('#coverageChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['已對應完成 (Mapped)', '待對應條文 (Unmapped)'],
+                        datasets: [{
+                            data: [data.iso_coverage, 100 - data.iso_coverage],
+                            backgroundColor: ['#002b5c', '#eef2f7'],
+                            hoverBackgroundColor: ['#004b8d', '#dee2e6'],
+                            borderWidth: 0,
+                            cutout: '82%'
+                        }]
+                    },
+                    options: { 
+                        maintainAspectRatio: false,
+                        plugins: { 
+                            legend: { display: false } 
+                        },
+                        animation: { animateRotate: true, animateScale: true }
+                    }
+                });
+
+                // 最近活動 (文件履歷 Timeline 式樣)
+                let activityHtml = '';
+                data.recent_activities.forEach(l => {
+                    const rawAction = Object.keys(actionMap).find(key => actionMap[key] === l.action) || "";
+                    const badgeClass = `action-${rawAction}`;
+                    
+                    activityHtml += `
+                        <div class="timeline-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold text-tk-primary mb-1">${l.doc_number}</div>
+                                    <div class="small text-muted mb-2">${l.title}</div>
+                                </div>
+                                <span class="action-badge ${badgeClass}">${l.action}</span>
+                            </div>
+                            <div class="small text-muted"><i class="far fa-clock me-1"></i>${l.time}</div>
+                        </div>
+                    `;
+                });
+                $('#recentActivities').html(activityHtml || '<p class="text-muted text-center mt-5">尚無異動紀錄</p>');
+            }
+        });
+    }
+    
+    const actionMap = {
+        'DOC_CREATE': '新增文件',
+        'DOC_UPLOAD': '上傳檔案',
+        'DOC_SUBMIT': '文件送審',
+        'DOC_APPROVE': '簽核核准',
+        'DOC_REJECT': '簽核駁回',
+        'VERSION_ROLLBACK': '版本回復'
+    };
+});
+</script>
+{% endblock %}
+

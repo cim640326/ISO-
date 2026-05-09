@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登入 | 天崗精機 ISO 9001:2015 數位管理系統</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --tk-primary: #002b5c;
+            --tk-secondary: #004b8d;
+            --tk-accent: #00d4ff;
+        }
+        body {
+            background: linear-gradient(135deg, var(--tk-primary) 0%, var(--tk-secondary) 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            overflow: hidden;
+        }
+        .login-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 50px 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 420px;
+            border: 1px solid rgba(255,255,255,0.2);
+            position: relative;
+        }
+        .login-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 6px;
+            background: var(--tk-accent);
+            border-radius: 20px 20px 0 0;
+        }
+        .form-control {
+            border-radius: 10px;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+        }
+        .form-control:focus {
+            box-shadow: 0 0 0 3px rgba(0, 212, 255, 0.2);
+            border-color: var(--tk-accent);
+        }
+        .btn-tk-primary {
+            background: var(--tk-primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+        .btn-tk-primary:hover {
+            background: var(--tk-secondary);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 43, 92, 0.3);
+            color: white;
+        }
+        .brand-text {
+            color: var(--tk-primary);
+            font-weight: 800;
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+        .brand-text span { color: var(--tk-accent); }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="text-center mb-5">
+            <div class="mb-4 d-inline-block">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="TIEN KANG LOGO" class="img-fluid" style="max-height: 100px;">
+            </div>
+            <div class="brand-text">TIEN KANG <span>天崗精機</span></div>
+            <p class="text-muted fw-bold small text-uppercase" style="letter-spacing: 2px;">ISO 9001:2015 數位管理系統</p>
+        </div>
+        <form id="loginForm">
+            <div class="mb-4">
+                <label class="form-label fw-bold text-muted small">使用者帳號</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-user text-tk-primary"></i></span>
+                    <input type="text" id="username" class="form-control border-start-0" placeholder="Username" required>
+                </div>
+            </div>
+            <div class="mb-4">
+                <label class="form-label fw-bold text-muted small">系統密碼</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-end-0"><i class="fas fa-lock text-tk-primary"></i></span>
+                    <input type="password" id="password" class="form-control border-start-0" placeholder="Password" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-tk-primary w-100 mt-2">正式登入系統</button>
+        </form>
+        <div id="errorMsg" class="alert alert-danger mt-4 d-none small"></div>
+        <div class="text-center mt-5">
+            <small class="text-muted">© 2026 TIEN KANG INDUSTRIAL CO., LTD.</small>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        $(document).ready(function() {
+            $('#loginForm').submit(function(e) {
+                e.preventDefault();
+                const username = $('#username').val();
+                const password = $('#password').val();
+
+                $.ajax({
+                    url: '/api/auth/login',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ username, password }),
+                    success: function(data) {
+                        localStorage.setItem('access_token', data.access_token);
+                        localStorage.setItem('username', username);
+                        window.location.href = '/';
+                    },
+                    error: function(err) {
+                        $('#errorMsg').text(err.responseJSON ? err.responseJSON.msg : '登入失敗，請檢查網路連線。').removeClass('d-none');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
+

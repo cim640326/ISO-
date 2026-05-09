@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-5">
+    <div class="col-md-12">
+        <h1 class="fw-800 page-title">ISO 9001:2015 條文對應矩陣</h1>
+        <p class="text-muted lead">精確管理 TIEN KANG 核心條文與受控文件之對應關係，確保稽核點全面覆蓋。</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left: Clause List -->
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm overflow-hidden h-100">
+            <div class="card-header bg-tk-primary text-white fw-bold py-3">
+                <i class="fas fa-list-ul me-2"></i>標準條文清單
+            </div>
+            <div class="list-group list-group-flush overflow-auto" id="clauseList" style="max-height: 700px;">
+                <!-- Data from AJAX -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Right: Linked Documents & Details -->
+    <div class="col-md-8">
+        <div id="clauseDetail" class="d-none">
+            <div class="card mb-4 border-0 shadow-sm border-start border-5 border-tk-accent">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h2 class="text-tk-primary fw-800 mb-1" id="detailClauseNum"></h2>
+                            <h4 class="text-muted fw-bold" id="detailTitle"></h4>
+                        </div>
+                        <span class="badge bg-tk-accent text-dark px-3 py-2">ISO 9001:2015</span>
+                    </div>
+                    <hr class="my-4">
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <h6 class="fw-bold text-tk-secondary"><i class="fas fa-bullseye me-2"></i>稽核目的與重點</h6>
+                            <div id="detailPurpose" class="bg-light p-3 rounded-3 small text-dark border" style="min-height: 120px;"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold text-tk-secondary"><i class="fas fa-search-plus me-2"></i>建議證明文件/檢查項</h6>
+                            <div id="detailCorrespondence" class="bg-light p-3 rounded-3 small text-dark border" style="min-height: 120px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3 border-bottom">
+                    <span class="fw-bold text-tk-primary"><i class="fas fa-link me-2"></i>對應證明文件連結</span>
+                    <button class="btn btn-sm btn-tk-primary" id="addDocBtn">
+                        <i class="fas fa-plus-circle me-1"></i>新增關聯
+                    </button>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush" id="linkedDocs">
+                        <!-- Documents from AJAX -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div id="noSelectMsg" class="card border-0 shadow-sm h-100 d-flex align-items-center justify-content-center py-5">
+            <div class="text-center p-5">
+                <div class="bg-light d-inline-block p-4 rounded-circle mb-4">
+                    <i class="fas fa-hand-pointer fa-4x text-muted"></i>
+                </div>
+                <h4 class="text-muted">請選取左側條文清單</h4>
+                <p class="text-muted">選擇特定條文以查看詳細稽核要點與已連結之受控文件。</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Link Document Modal -->
+<div class="modal fade" id="linkModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="fas fa-link me-2"></i>連結文件至條文</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <label class="form-label fw-bold">選擇欲關聯的受控文件</label>
+                <select id="docSelect" class="form-select form-select-lg mb-4">
+                    <!-- Options from AJAX -->
+                </select>
+                <div class="alert alert-info small">
+                    <i class="fas fa-info-circle me-2"></i>關聯後，此文件將自動顯示在該條文的「證明文件清單」中，供稽核員查閱。
+                </div>
+                <input type="hidden" id="currentClauseId">
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消退出</button>
+                <button type="button" class="btn btn-tk-primary px-4" id="submitLinkBtn">建立關聯</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    loadClauses();
+
+    function loadClauses() {
+        $.ajax({
+            url: '/api/iso/clauses',
+            success: function(data) {
+                let html = '';
+                data.forEach(c => {
+                    html += `
+                        <a href="#" class="list-group-item list-group-item-action clause-item py-3" 
+                           data-id="${c.id}" data-num="${c.clause_number}" data-title="${c.title}"
+                           data-purpose="${c.audit_purpose}" data-detail="${c.correspondence_detail}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-800 text-tk-primary me-2">${c.clause_number}</span>
+                                    <span class="small fw-bold">${c.title}</span>
+                                </div>
+                                <i class="fas fa-chevron-right text-muted small"></i>
+                            </div>
+                        </a>
+                    `;
+                });
+                $('#clauseList').html(html);
+            }
+        });
+    }
+
+    $(document).on('click', '.clause-item', function(e) {
+        e.preventDefault();
+        $('.clause-item').removeClass('active-clause');
+        $(this).addClass('active-clause');
+        
+        const id = $(this).data('id');
+        $('#detailClauseNum').text($(this).data('num'));
+        $('#detailTitle').text($(this).data('title'));
+        $('#detailPurpose').text($(this).data('purpose'));
+        $('#detailCorrespondence').text($(this).data('detail'));
+        $('#currentClauseId').val(id);
+        
+        $('#noSelectMsg').addClass('d-none');
+        $('#clauseDetail').removeClass('d-none').hide().fadeIn(300);
+        
+        loadLinkedDocs(id);
+    });
+
+    function loadLinkedDocs(clauseId) {
+        $.ajax({
+            url: `/api/iso/clauses/${clauseId}/documents`,
+            success: function(data) {
+                let html = '';
+                if(data.length === 0) {
+                    html = '<li class="list-group-item text-center py-5 text-muted">目前尚無對應受控文件</li>';
+                } else {
+                    data.forEach(d => {
+                        html += `
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+                                <div class="d-flex align-items-center">
+                                    <div class="bg-light p-2 rounded me-3 text-tk-primary">
+                                        <i class="fas fa-file-pdf fa-lg"></i>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold">${d.doc_number}</div>
+                                        <div class="small text-muted">${d.title}</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="badge ${d.status === 'published' ? 'bg-success' : 'bg-warning text-dark'} me-3">${d.status}</span>
+                                    <button class="btn btn-sm btn-outline-danger btn-unlink" data-clauseid="${clauseId}" data-docid="${d.id}">
+                                        <i class="fas fa-unlink"></i>
+                                    </button>
+                                </div>
+                            </li>
+                        `;
+                    });
+                }
+                $('#linkedDocs').html(html);
+            }
+        });
+    }
+
+    $('#addDocBtn').click(function() {
+        $.ajax({
+            url: '/api/docs/',
+            success: function(data) {
+                let html = '<option value="">請選擇受控文件...</option>';
+                data.forEach(d => {
+                    html += `<option value="${d.id}">${d.doc_number} - ${d.title}</option>`;
+                });
+                $('#docSelect').html(html);
+                $('#linkModal').modal('show');
+            }
+        });
+    });
+
+    $('#submitLinkBtn').click(function() {
+        const docId = $('#docSelect').val();
+        const clauseId = $('#currentClauseId').val();
+        if(!docId) return;
+
+        $.ajax({
+            url: '/api/iso/mapping',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                document_id: docId,
+                clause_ids: [clauseId]
+            }),
+            success: function() {
+                $('#linkModal').modal('hide');
+                loadLinkedDocs(clauseId);
+            }
+        });
+    });
+
+    $(document).on('click', '.btn-unlink', function() {
+        // 解除連結邏輯 (API 尚未實作則暫留)
+        alert('功能開發中...');
+    });
+});
+</script>
+<style>
+    .active-clause {
+        background-color: #f0f7ff !important;
+        border-left: 5px solid var(--tk-accent) !important;
+    }
+    .active-clause span { color: var(--tk-secondary) !important; }
+    .fw-800 { font-weight: 800; }
+</style>
+{% endblock %}
+

@@ -1,0 +1,11 @@
+flask
+flask-sqlalchemy
+flask-migrate
+flask-jwt-extended
+psycopg2-binary
+python-dotenv
+flask-cors
+gunicorn
+marshmallow
+bcrypt
+flask-bcrypt

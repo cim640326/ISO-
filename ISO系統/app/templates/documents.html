@@ -1,0 +1,438 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-5 align-items-center">
+    <div class="col-md-8">
+        <h1 class="fw-800 page-title">受控文件中心</h1>
+        <p class="text-muted lead">維護 TIEN KANG 品質管理系統（QMS）之核心受控文件與版本紀錄。</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <button class="btn btn-tk-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#uploadModal">
+            <i class="fas fa-file-upload me-2"></i>新增受控文件
+        </button>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm overflow-hidden">
+    <div class="card-body p-0">
+        <div class="table-responsive p-4">
+            <table id="docsTable" class="table table-hover w-100">
+                <thead>
+                    <tr>
+                        <th>文件編號</th>
+                        <th>文件名稱</th>
+                        <th>分類</th>
+                        <th>狀態</th>
+                        <th>目前版本</th>
+                        <th>生效日期</th>
+                        <th class="text-center">操作介面</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data will be loaded via AJAX -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Upload Modal -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="fas fa-plus-circle me-2"></i>上傳受控文件</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="uploadForm" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">文件編號 <span class="text-danger">*</span></label>
+                        <input type="text" name="doc_number" class="form-control form-control-lg" placeholder="例如: TK-QP-001" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">文件名稱 <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control form-control-lg" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">文件類別 <span class="text-danger">*</span></label>
+                        <select name="category_code" class="form-select form-select-lg" required>
+                            <option value="QM">QM - 品質手冊 (Manual)</option>
+                            <option value="QP">QP - 核心程序書 (Procedures)</option>
+                            <option value="WI">WI - 作業指導書 (Instructions)</option>
+                            <option value="FM">FM - 表單紀錄 (Forms)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">文件檔案 <span class="text-danger">*</span></label>
+                        <input type="file" name="file" class="form-control" accept=".pdf,.doc,.docx" required>
+                        <div class="form-text">支援 PDF, Word (doc, docx) 格式，檔案大小限制為 20MB。</div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消退出</button>
+                    <button type="submit" class="btn btn-tk-primary px-4">確認上傳</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-dark text-white">
+                <h5 class="modal-title"><i class="fas fa-search me-2"></i>受控文件預覽鏡</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0" style="height: 85vh;">
+                <iframe id="pdfFrame" src="" width="100%" height="100%" frameborder="0"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Version History Modal -->
+<div class="modal fade" id="versionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-secondary text-white">
+                <h5 class="modal-title"><i class="fas fa-history me-2"></i>版次修訂紀錄 - <span id="verDocNumber"></span></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-4 text-end">
+                    <button class="btn btn-tk-primary btn-sm" id="newRevisionBtn"><i class="fas fa-edit me-1"></i>建立新修訂版本</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle" id="versionTable">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>版次號</th>
+                                <th>變更摘要</th>
+                                <th>修訂日期</th>
+                                <th>現行狀態</th>
+                                <th class="text-center">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                
+                <!-- New Revision Form -->
+                <div id="revisionFormWrapper" class="mt-4 border-top pt-4 d-none">
+                    <h6 class="fw-bold text-tk-primary mb-3">修訂新版本</h6>
+                    <form id="revisionForm">
+                        <input type="hidden" name="doc_id" id="revDocId">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">修訂摘要說明</label>
+                            <textarea name="change_summary" class="form-control" rows="3" placeholder="請簡述本次版本修訂之原因與重點內容..." required></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">新版文件檔案</label>
+                            <input type="file" name="file" class="form-control" accept=".pdf,.doc,.docx" required>
+                            <div class="form-text small">支援 PDF, Word 格式。</div>
+                        </div>
+                        <div class="text-end">
+                            <button type="button" class="btn btn-link btn-sm text-secondary me-3" id="cancelRevBtn">取消取消</button>
+                            <button type="submit" class="btn btn-tk-primary btn-sm px-4">提交新版次</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Submit for Approval Modal -->
+<div class="modal fade" id="submitModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title fw-bold"><i class="fas fa-paper-plane me-2"></i>送交主管簽核</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-muted mb-4">請選定此受控文件之審核或核准主管：</p>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">選擇審核人</label>
+                    <select id="approverSelect" class="form-select form-select-lg">
+                        <option value="admin">系統管理員 (QMR)</option>
+                    </select>
+                </div>
+                <input type="hidden" id="submitDocId">
+                <input type="hidden" id="submitVerId">
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">暫緩處理</button>
+                <button type="button" class="btn btn-warning fw-bold px-4" id="confirmSubmitBtn">確認送審</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const table = $('#docsTable').DataTable({
+        ajax: {
+            url: '/api/docs/',
+            dataSrc: ''
+        },
+        language: {
+            search: "文件搜尋：",
+            lengthMenu: "顯示 _MENU_ 筆",
+            info: "顯示第 _START_ 至 _END_ 筆，共 _TOTAL_ 筆",
+            paginate: { first: "首頁", last: "末頁", next: "下一頁", previous: "上一頁" }
+        },
+        columns: [
+            { 
+                data: 'doc_number',
+                render: function(data) { return `<span class="fw-bold text-tk-primary">${data}</span>`; }
+            },
+            { data: 'title' },
+            { 
+                data: 'category',
+                render: function(data) { return `<span class="badge bg-light text-dark border">${data}</span>`; }
+            },
+            { 
+                data: 'status',
+                render: function(data) {
+                    let badge = 'bg-secondary';
+                    let text = '草稿';
+                    if(data === 'published') { badge = 'bg-success'; text = '生效中'; }
+                    if(data === 'reviewing') { badge = 'bg-warning text-dark'; text = '審核中'; }
+                    if(data === 'rejected') { badge = 'bg-danger'; text = '已駁回'; }
+                    return `<span class="badge ${badge}">${text}</span>`;
+                }
+            },
+            { 
+                data: 'version',
+                render: function(data) { return `Rev.${data}`; }
+            },
+            { data: 'updated_at' },
+            {
+                data: null,
+                className: "text-center",
+                render: function(data, type, row) {
+                    return `
+                        <div class="btn-group shadow-sm">
+                            <button class="btn btn-sm btn-outline-tk-primary preview-btn" data-id="${row.id}" title="預覽"><i class="fas fa-eye"></i></button>
+                            <button class="btn btn-sm btn-outline-tk-primary version-btn" data-id="${row.id}" data-number="${row.doc_number}" title="版次"><i class="fas fa-history"></i></button>
+                            ${(row.status === 'draft' || row.status === 'rejected') ? `<button class="btn btn-sm btn-warning submit-btn" data-id="${row.id}" data-verid="${row.current_version_id}" title="送審"><i class="fas fa-paper-plane text-white"></i></button>` : ''}
+                            <button class="btn btn-sm btn-outline-success download-btn" data-id="${row.id}" data-number="${row.doc_number}" data-title="${row.title}" title="下載"><i class="fas fa-download"></i></button>
+                        </div>
+                    `;
+                }
+            }
+        ]
+    });
+
+    // --- Version Logic ---
+    $(document).on('click', '.version-btn', function() {
+        const id = $(this).data('id');
+        const num = $(this).data('number');
+        $('#verDocNumber').text(num);
+        $('#revDocId').val(id);
+        loadVersions(id);
+        $('#versionModal').modal('show');
+        $('#revisionFormWrapper').addClass('d-none');
+    });
+
+    function loadVersions(docId) {
+        $.ajax({
+            url: `/api/docs/${docId}/versions`,
+            success: function(data) {
+                let html = '';
+                data.forEach(v => {
+                    html += `
+                        <tr>
+                            <td class="fw-bold text-tk-secondary">Rev.${v.version_label}</td>
+                            <td class="small">${v.change_summary || '-'}</td>
+                            <td class="text-muted small">${v.created_at}</td>
+                            <td>${v.is_current ? '<span class="badge bg-tk-primary">現行版本</span>' : '<span class="text-muted small">歷程存檔</span>'}</td>
+                            <td class="text-center">
+                                ${!v.is_current ? `<button class="btn btn-xs btn-outline-danger rollback-btn" data-docid="${docId}" data-verid="${v.id}">回復此版</button>` : '<i class="fas fa-check text-success"></i>'}
+                            </td>
+                        </tr>
+                    `;
+                });
+                $('#versionTable tbody').html(html);
+            }
+        });
+    }
+
+    $('#newRevisionBtn').click(function() {
+        $('#revisionFormWrapper').removeClass('d-none');
+    });
+
+    $('#cancelRevBtn').click(function() {
+        $('#revisionFormWrapper').addClass('d-none');
+    });
+
+    $('#revisionForm').submit(function(e) {
+        e.preventDefault();
+        const docId = $('#revDocId').val();
+        const formData = new FormData(this);
+        $.ajax({
+            url: `/api/docs/${docId}/versions`,
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function() {
+                $('#revisionFormWrapper').addClass('d-none');
+                loadVersions(docId);
+                table.ajax.reload();
+                alert('新修訂已建立，進入草稿狀態。');
+            }
+        });
+    });
+
+    $(document).on('click', '.submit-btn', function() {
+        const docId = $(this).data('id');
+        const verId = $(this).data('verid');
+        $('#submitDocId').val(docId);
+        $('#submitVerId').val(verId);
+        $('#submitModal').modal('show');
+    });
+
+    $('#confirmSubmitBtn').click(function() {
+        const verId = $('#submitVerId').val();
+        const approver = $('#approverSelect').val();
+        
+        $.ajax({
+            url: `/api/workflow/submit/${verId}`,
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ approver_username: approver }),
+            success: function() {
+                $('#submitModal').modal('hide');
+                table.ajax.reload();
+                alert('已送出審核！');
+            },
+            error: function(err) {
+                alert('送審失敗: ' + (err.responseJSON ? err.responseJSON.msg : '伺服器連線錯誤'));
+            }
+        });
+    });
+
+    $(document).on('click', '.rollback-btn', function() {
+        const docId = $(this).data('docid');
+        const verId = $(this).data('verid');
+        if(confirm('確定要回復至此版本嗎？這將變更現行有效文件狀態。')) {
+            $.ajax({
+                url: `/api/docs/${docId}/versions/${verId}/rollback`,
+                method: 'POST',
+                success: function() {
+                    loadVersions(docId);
+                    table.ajax.reload();
+                }
+            });
+        }
+    });
+
+    // Handle Upload
+    $('#uploadForm').submit(function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+        $.ajax({
+            url: '/api/docs/',
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function() {
+                $('#uploadModal').modal('hide');
+                table.ajax.reload();
+                alert('文件上傳成功，請進入版本管理送交審核。');
+            },
+            error: function(err) {
+                alert('上傳失敗: ' + (err.responseJSON ? err.responseJSON.msg : '未知錯誤'));
+            }
+        });
+    });
+
+    // Handle Preview
+    $(document).on('click', '.preview-btn', function() {
+        const id = $(this).data('id');
+        const token = localStorage.getItem('access_token');
+        
+        $('#pdfFrame').attr('src', '');
+        $('#previewModal').modal('show');
+        
+        fetch(`/api/docs/${id}/preview`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('無法載入文件內容');
+            const contentType = response.headers.get('content-type');
+            if (contentType && !contentType.includes('pdf')) {
+                $('#previewModal').modal('hide');
+                if(confirm('此文件格式 (Word) 不支援線上直接預覽，是否改為直接下載？')) {
+                    $(`.download-btn[data-id="${id}"]`).click();
+                }
+                return;
+            }
+            return response.blob();
+        })
+        .then(blob => {
+            if(!blob) return;
+            const url = URL.createObjectURL(blob);
+            $('#pdfFrame').attr('src', url);
+            
+            $('#previewModal').on('hidden.bs.modal', function () {
+                URL.revokeObjectURL(url);
+            });
+        })
+        .catch(err => {
+            console.error(err);
+            alert('預覽失敗: ' + err.message + '\n請確認該受控文件之實體檔案是否存在於伺服器中。');
+            $('#previewModal').modal('hide');
+        });
+    });
+    // Handle Download
+    $(document).on('click', '.download-btn', function() {
+        const id = $(this).data('id');
+        const number = $(this).data('number');
+        const title = $(this).data('title');
+        const token = localStorage.getItem('access_token');
+        
+        fetch(`/api/docs/${id}/download`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(response => {
+            if (!response.ok) throw new Error('檔案下載失敗');
+            
+            // 嘗試從 Content-Type 獲取副檔名
+            const ct = response.headers.get('content-type');
+            let ext = 'pdf';
+            if (ct.includes('msword')) ext = 'doc';
+            if (ct.includes('wordprocessingml')) ext = 'docx';
+            
+            return response.blob().then(blob => ({ blob, ext }));
+        })
+        .then(({ blob, ext }) => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${number}_${title}.${ext}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        })
+        .catch(err => alert(err.message));
+    });
+});
+</script>
+<style>
+    .btn-xs { padding: 0.25rem 0.5rem; font-size: 0.75rem; border-radius: 4px; }
+    .btn-outline-tk-primary { color: var(--tk-primary); border-color: var(--tk-primary); }
+    .btn-outline-tk-primary:hover { background-color: var(--tk-primary); color: white; }
+    #docsTable thead th { vertical-align: middle; }
+</style>
+{% endblock %}
+

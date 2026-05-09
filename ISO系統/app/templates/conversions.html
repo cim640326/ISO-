@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4 align-items-center">
+    <div class="col-md-8">
+        <h1 class="fw-800 page-title">文件改版轉換總表</h1>
+        <p class="text-muted">管理新舊文件編號對照、改版紀錄與生效日期追蹤。</p>
+    </div>
+    <div class="col-md-4 text-md-end">
+        <button class="btn btn-tk-primary shadow-sm" id="addConvBtn">
+            <i class="fas fa-plus-circle me-2"></i>新增改版對照
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body p-4">
+        <table id="convTable" class="table table-hover w-100">
+            <thead>
+                <tr>
+                    <th>舊文件編號</th>
+                    <th>舊文件名稱</th>
+                    <th>新文件編號</th>
+                    <th>新文件名稱</th>
+                    <th>轉換類型</th>
+                    <th>生效日期</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Conversion Modal -->
+<div class="modal fade" id="convModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="fas fa-exchange-alt me-2"></i>建立改版對照紀錄</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <form id="convForm">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">舊文件編號</label>
+                            <input type="text" name="old_doc_number" class="form-control" required placeholder="如：TK-OLD-001">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">舊文件名稱</label>
+                            <input type="text" name="old_doc_title" class="form-control" required placeholder="原文件名稱">
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">對應新文件 (主檔)</label>
+                            <select id="newDocSelect" name="new_document_id" class="form-select" required>
+                                <option value="">請選擇對應的新版文件...</option>
+                            </select>
+                            <div class="form-text small">請先在「文件中心」建立新版文件主檔。</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">轉換類型</label>
+                            <select name="conversion_type" class="form-select">
+                                <option value="Revision">版本升級 (Revision)</option>
+                                <option value="Renumbering">編號重整 (Renumbering)</option>
+                                <option value="Consolidation">文件併合 (Consolidation)</option>
+                                <option value="ISO_Transition">ISO 版本轉換</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">生效日期</label>
+                            <input type="date" name="effective_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">改版原因/變更摘要</label>
+                            <textarea name="reason" class="form-control" rows="3" placeholder="簡述改版原因與主要變更點..."></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-tk-primary px-4" id="saveConvBtn">儲存紀錄</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const table = $('#convTable').DataTable({
+        ajax: {
+            url: '/api/conversions/',
+            dataSrc: ''
+        },
+        columns: [
+            { data: 'old_doc_number', className: 'fw-bold text-tk-primary' },
+            { data: 'old_doc_title' },
+            { data: 'new_doc_number', className: 'fw-bold text-success' },
+            { data: 'new_doc_title' },
+            { 
+                data: 'conversion_type',
+                render: function(data) {
+                    let badge = 'bg-info';
+                    if(data === 'ISO_Transition') badge = 'bg-primary';
+                    return `<span class="badge ${badge}">${data}</span>`;
+                }
+            },
+            { data: 'effective_date' },
+            {
+                data: 'id',
+                render: function(data) {
+                    return `
+                        <div class="btn-group shadow-sm">
+                            <button class="btn btn-sm btn-outline-danger delete-btn" data-id="${data}" title="刪除"><i class="fas fa-trash-alt"></i></button>
+                        </div>
+                    `;
+                }
+            }
+        ],
+        order: [[5, 'desc']]
+    });
+
+    // 載入新文件選項
+    function loadNewDocs() {
+        $.ajax({
+            url: '/api/docs/',
+            success: function(data) {
+                let html = '<option value="">請選擇對應的新版文件...</option>';
+                data.forEach(doc => {
+                    html += `<option value="${doc.id}">${doc.doc_number} - ${doc.title}</option>`;
+                });
+                $('#newDocSelect').html(html);
+            }
+        });
+    }
+
+    $('#addConvBtn').click(function() {
+        $('#convForm')[0].reset();
+        loadNewDocs();
+        $('#convModal').modal('show');
+    });
+
+    $('#saveConvBtn').click(function() {
+        const formData = {};
+        $('#convForm').serializeArray().forEach(item => {
+            formData[item.name] = item.value;
+        });
+
+        $.ajax({
+            url: '/api/conversions/',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(formData),
+            success: function() {
+                $('#convModal').modal('hide');
+                table.ajax.reload();
+                alert('改版對照紀錄已儲存！');
+            },
+            error: function(err) {
+                alert('儲存失敗: ' + (err.responseJSON ? err.responseJSON.msg : '未知錯誤'));
+            }
+        });
+    });
+
+    $('#convTable').on('click', '.delete-btn', function() {
+        if(!confirm('確定要刪除此筆改版紀錄嗎？此動作無法復原。')) return;
+        const id = $(this).data('id');
+        $.ajax({
+            url: `/api/conversions/${id}`,
+            method: 'DELETE',
+            success: function() {
+                table.ajax.reload();
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

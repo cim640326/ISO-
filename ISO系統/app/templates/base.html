@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天崗精機 | ISO 9001:2015 數位管理系統</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- DataTables -->
+    <link href="https://cdn.datatables.net/1.13.4/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script>
+        // 頁面加載時檢查 Token
+        if (!localStorage.getItem('access_token') && window.location.pathname !== '/login') {
+            window.location.href = '/login';
+        }
+
+        // 全域 AJAX 設置
+        $.ajaxSetup({
+            beforeSend: function(xhr) {
+                const token = localStorage.getItem('access_token');
+                if (token) {
+                    xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+                }
+            },
+            error: function(xhr) {
+                if (xhr.status === 401 || xhr.status === 422) {
+                    localStorage.removeItem('access_token');
+                    window.location.href = '/login';
+                }
+            }
+        });
+    </script>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LOGO" height="40" class="me-2">
+                <div>TIEN KANG <span class="d-block d-sm-inline" style="font-size: 0.9rem; color: var(--tk-accent);">天崗精機</span></div>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/"><i class="fas fa-chart-line me-1"></i>數位戰情室</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/docs"><i class="fas fa-folder-open me-1"></i>文件中心</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/tasks"><i class="fas fa-check-double me-1"></i>簽核中心</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/iso"><i class="fas fa-link me-1"></i>條文對應</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/conversions"><i class="fas fa-exchange-alt me-1"></i>改版轉換</a></li>
+                    <li class="nav-item ms-lg-4">
+                        <a class="btn btn-outline-light btn-sm px-3 mt-1" href="#" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt"></i> 登出
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-5 pb-5">
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer class="text-center text-muted py-4 mt-auto border-top bg-white">
+        <div class="container">
+            <img src="{{ url_for('static', filename='img/logo.png') }}" alt="LOGO" height="30" class="mb-2 opacity-50 gray-scale">
+            <div class="small">© 2026 天崗精機 TIEN KANG - ISO 9001:2015 數位化品質管理系統</div>
+        </div>
+    </footer>
+
+    <style>
+        .gray-scale { filter: grayscale(100%); transition: all 0.3s; }
+        .gray-scale:hover { filter: grayscale(0%); opacity: 1 !important; }
+    </style>
+
+    <!-- JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.4/js/dataTables.bootstrap5.min.js"></script>
+    <script>
+        $('#logoutBtn').click(function(e) {
+            e.preventDefault();
+            localStorage.removeItem('access_token');
+            window.location.href = '/login';
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>
+

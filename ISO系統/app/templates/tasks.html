@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-5">
+    <div class="col-md-12">
+        <h1 class="fw-800 page-title">簽核作業中心</h1>
+        <p class="text-muted lead">處理 TIEN KANG 受控文件之審核與最終核准任務，確保文件準確性與合規性。</p>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm overflow-hidden">
+    <div class="card-body p-0">
+        <div class="table-responsive p-4">
+            <table id="tasksTable" class="table table-hover w-100">
+                <thead>
+                    <tr>
+                        <th>文件編號</th>
+                        <th>文件名稱</th>
+                        <th>待審版次</th>
+                        <th>提交時間</th>
+                        <th class="text-center">簽核操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Data from AJAX -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Process Task Modal -->
+<div class="modal fade" id="processModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-tk-primary text-white">
+                <h5 class="modal-title fw-bold"><i class="fas fa-file-signature me-2"></i>文件審核判定</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="alert alert-info small mb-4">
+                    <i class="fas fa-info-circle me-2"></i>核准後，此版本將立即生效並取代舊版成為受控文件。
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold text-muted small">審核意見 / 備註說明</label>
+                    <textarea id="taskComment" class="form-control" rows="4" placeholder="若駁回請務必輸入具體修正意見..."></textarea>
+                </div>
+                <input type="hidden" id="currentTaskId">
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-outline-danger px-4" id="rejectBtn">駁回修訂 (Reject)</button>
+                <button type="button" class="btn btn-success px-4" id="approveBtn">核准發佈 (Approve)</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(document).ready(function() {
+    const table = $('#tasksTable').DataTable({
+        ajax: {
+            url: '/api/workflow/tasks',
+            dataSrc: ''
+        },
+        language: {
+            search: "搜尋任務：",
+            emptyTable: "目前尚無待簽核之文件任務",
+            info: "顯示第 _START_ 至 _END_ 筆，共 _TOTAL_ 筆"
+        },
+        columns: [
+            { 
+                data: 'doc_number',
+                render: function(data) { return `<span class="fw-bold text-tk-primary">${data}</span>`; }
+            },
+            { data: 'doc_title' },
+            { 
+                data: 'version_label', 
+                render: v => `<span class="badge bg-tk-secondary">Rev.${v}</span>` 
+            },
+            { data: 'created_at' },
+            {
+                data: 'id',
+                className: "text-center",
+                render: function(data) {
+                    return `<button class="btn btn-sm btn-tk-primary process-btn" data-id="${data}"><i class="fas fa-pen-nib me-1"></i>處理簽核</button>`;
+                }
+            }
+        ]
+    });
+
+    $(document).on('click', '.process-btn', function() {
+        $('#currentTaskId').val($(this).data('id'));
+        $('#taskComment').val('');
+        $('#processModal').modal('show');
+    });
+
+    $('#approveBtn').click(function() { processTask('approve'); });
+    $('#rejectBtn').click(function() { processTask('reject'); });
+
+    function processTask(action) {
+        const taskId = $('#currentTaskId').val();
+        const comment = $('#taskComment').val();
+        
+        if (action === 'reject' && !comment.trim()) {
+            alert('駁回文件時，請輸入審核意見。');
+            return;
+        }
+
+        $.ajax({
+            url: `/api/workflow/tasks/${taskId}/process`,
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ action: action, comment: comment }),
+            success: function() {
+                $('#processModal').modal('hide');
+                table.ajax.reload();
+                alert(`文件已成功${action === 'approve' ? '核准並發佈' : '駁回'}。`);
+            }
+        });
+    }
+});
+</script>
+{% endblock %}
+
